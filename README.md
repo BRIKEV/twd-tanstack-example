@@ -145,11 +145,11 @@ twd.config.json       # twd-cli headless config + contract validation
 | `npm run serve` | json-server on `:3001` |
 | `npm run serve:dev` | Both in parallel |
 | `npm run dev:ci` | Same as `dev` but with `CI=true` (turns on istanbul instrumentation) |
-| `npm run test:ci` | Headless run via `twd-cli` (used by GitHub Actions) |
+| `npm run test:ci` | Headless run via `twd-cli`. Starts `dev:ci` through `webServer` in `twd.config.json`; json-server on `:3001` still has to be up (`npm run serve`) |
 | `npm run collect:coverage:text` | Print coverage to stdout |
 
 ---
 
 ## CI
 
-`.github/workflows/ci.yml` boots `dev:ci`, runs `twd-cli` headless via the official action, validates every mock response against the OpenAPI spec, posts a contract report as a PR comment, and prints coverage. See `twd.config.json` for the contract configuration.
+`.github/workflows/ci.yml` starts json-server, then runs `twd-cli` headless via the official action. `twd-cli` starts `dev:ci` from the `webServer` key in `twd.config.json`, validates every mock response against the OpenAPI spec, posts a contract report as a PR comment, and prints coverage. See `twd.config.json` for the contract and `webServer` configuration.

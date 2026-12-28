@@ -37,17 +37,12 @@ jobs:
           nohup npm run serve > json-server.log 2>&1 &
           npx wait-on http://localhost:3001/todos
 
-      - name: Start dev server
-        run: |
-          nohup npm run dev:ci > /dev/null 2>&1 &
-          npx wait-on http://localhost:3000
-        env:
-          CI: true
-
       - name: Run TWD tests
         uses: BRIKEV/twd-cli/.github/actions/run@main
         with:
           contract-report: 'true'
+        env:
+          CI: true
 
       - name: Display coverage
         run: npm run collect:coverage:text
