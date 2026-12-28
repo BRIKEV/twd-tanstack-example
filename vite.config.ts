@@ -6,7 +6,6 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { twd } from 'twd-js/vite-plugin';
-import { twdRemote } from 'twd-relay/vite';
 import istanbul from 'vite-plugin-istanbul';
 
 const config = defineConfig({
@@ -28,7 +27,6 @@ const config = defineConfig({
       position: 'left',
       search: true,
     }),
-    twdRemote(),
     tanstackRouter({ target: 'react', autoCodeSplitting: true }),
     viteReact(),
     istanbul({

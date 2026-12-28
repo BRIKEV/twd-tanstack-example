@@ -28,9 +28,6 @@ jobs:
       - name: Lint TWD tests
         run: npm run lint:twd
 
-      - name: Install mock service worker
-        run: npx twd-js init public --save
-
       # json-server first: Vite proxies /api to it, so it must be up before the app.
       - name: Start mock API
         run: |

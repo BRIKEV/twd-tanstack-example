@@ -21,7 +21,7 @@ The rest of the stack:
 
 - **Vite** dev server on `:3000`, `/api` proxied to a json-server on `:3001`.
 - **Tailwind v4** for styling.
-- **TWD** (`twd-js` + `twd-relay`) for browser-side tests, **twd-cli** for headless CI runs.
+- **TWD** (`twd-js`) for browser-side tests, **twd-cli** for headless CI runs.
 - **vite-plugin-istanbul** + **nyc** for coverage.
 - **openapi-mock-validator** (via twd-cli) validating mocks against `contracts/todos-3.0.json` on every CI run.
 
