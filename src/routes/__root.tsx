@@ -77,6 +77,15 @@ function RootComponent() {
           >
             Todos
           </Link>
+          <Link
+            to="/table"
+            className={navLink}
+            activeProps={activeLink}
+            inactiveProps={inactiveLink}
+            activeOptions={{ includeSearch: false }}
+          >
+            Table
+          </Link>
         </nav>
       </header>
       <main className="page-glow flex-1">

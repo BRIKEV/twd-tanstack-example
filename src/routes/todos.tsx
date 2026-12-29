@@ -1,15 +1,14 @@
-import { useEffect } from 'react'
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import {
   useMutation,
   useQueryClient,
-  useQueryErrorResetBoundary,
   useSuspenseQuery,
 } from '@tanstack/react-query'
 import { useForm } from '@tanstack/react-form'
 import { Trash2 } from 'lucide-react'
 
 import { todosQueryOptions } from '#/api/queries'
+import { TodosError, TodosPending } from '#/components/todos-status'
 import { createTodo, deleteTodo } from '#/api/todos'
 import type { NewTodo, Todo } from '#/api/todos'
 
@@ -19,38 +18,6 @@ export const Route = createFileRoute('/todos')({
   pendingComponent: TodosPending,
   errorComponent: TodosError,
 })
-
-function TodosPending() {
-  return (
-    <p role="status" className="mx-auto max-w-5xl px-6 py-16 text-muted">
-      Loading todos…
-    </p>
-  )
-}
-
-function TodosError() {
-  const router = useRouter()
-  const { reset } = useQueryErrorResetBoundary()
-
-  // Lets useSuspenseQuery fetch again once the route is retried.
-  useEffect(() => reset(), [reset])
-
-  return (
-    <section className="mx-auto max-w-5xl px-6 py-16">
-      <div role="alert" className="panel border-danger/40 p-6">
-        <h1 className="text-xl font-bold text-white">Could not load the todos</h1>
-        <p className="mt-2 text-muted">The API did not answer as expected.</p>
-        <button
-          type="button"
-          onClick={() => router.invalidate()}
-          className="btn-ghost mt-5"
-        >
-          Try again
-        </button>
-      </div>
-    </section>
-  )
-}
 
 function TodosPage() {
   return (

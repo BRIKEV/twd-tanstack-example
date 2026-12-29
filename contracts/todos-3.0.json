@@ -51,6 +51,41 @@
       }
     },
     "/todos/{id}": {
+      "patch": {
+        "operationId": "updateTodo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TodoUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated todo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Todo"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "operationId": "deleteTodo",
         "parameters": [
@@ -88,6 +123,9 @@
           },
           "date": {
             "type": "string"
+          },
+          "done": {
+            "type": "boolean"
           }
         }
       },
@@ -103,6 +141,26 @@
           },
           "date": {
             "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TodoUpdate": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
           }
         }
       }

@@ -2,7 +2,7 @@
 
 A small todo app built with [TanStack Router](https://tanstack.com/router), [Query](https://tanstack.com/query) and [Form](https://tanstack.com/form) on React, and tested with [TWD (Test While Developing)](https://twd.dev/). Use it to see what TWD gives you, one step at a time.
 
-![TWD sidebar running in-browser tests in a TanStack Router app: a test fills in the TanStack Form fields, the new todo appears in the list, and then all the tests run](docs/twd-sidebar.gif)
+![TWD sidebar running in-browser tests in a TanStack Router app: a test sorts, pages and filters a todo table while the search params change, and then all the tests run](docs/twd-sidebar.gif)
 
 Those are real tests, clicking through the real app in the browser. No backend is running: TWD mocks every request.
 
@@ -36,7 +36,7 @@ In the sidebar:
 - Set **Speed** to 300 or 600 ms to follow each step.
 - Click through the log of a test to see every query, event and assertion.
 
-Now edit [`src/twd-tests/todoList.twd.test.ts`](src/twd-tests/todoList.twd.test.ts) and save. The page reloads with your change, ready to run again.
+Now edit [`src/twd-tests/todoTable.twd.test.ts`](src/twd-tests/todoTable.twd.test.ts) and save. The page reloads with your change, ready to run again.
 
 All it takes is one plugin in [`vite.config.ts`](vite.config.ts), and it only runs in the dev server:
 
@@ -99,7 +99,7 @@ beforeEach(() => {
 });
 ```
 
-Remove `queryClient.clear()` from `todoList.twd.test.ts` and run all the tests. The page shows the todos of the previous test, the loader sends no request, and two tests fail:
+Remove `queryClient.clear()` from `todoList.twd.test.ts` and run all the tests. The page shows the todos of the previous test, the loader sends no request, and two of them fail:
 
 ```
 × Todo List Page > should create a todo
@@ -116,6 +116,36 @@ It looks like a network problem, but it is a state problem.
 
 **Loader errors show up at once.** The loader calls `ensureQueryData`, which does not retry, so a mocked 500 goes straight to the `errorComponent` of the route. A test covers that page and its "Try again" button.
 
+**Test the search params as a user sees them.** The Table page keeps its sorting, filter, search and page in typed search params ([`src/todo-table/search.ts`](src/todo-table/search.ts)). A test can open any view with `twd.visit`, including a URL that somebody edited by hand:
+
+```ts
+await twd.visit("/table?status=open&dir=desc&sort=nonsense&page=99");
+await screenDom.findByText("Page 1 of 1 · 5 todos");
+```
+
+**Give the mock a delay to see an optimistic update.** The table marks a todo as done before the server answers, and undoes it if the request fails. With a `delay`, the test can check both moments:
+
+```ts
+await twd.mockRequest("updateTodo", {
+  method: "PATCH",
+  url: "/api/todos/4",
+  response: null,
+  status: 500,
+  delay: 2500,
+});
+await twd.visit("/table");
+const checkbox = await screenDom.findByRole("checkbox", { name: "Complete Order the food" });
+await userEvent.click(checkbox);
+
+// Before the answer: the change is already there
+await screenDom.findByText("Saving…");
+twd.should(checkbox, "be.checked");
+
+// After the error: the change is undone
+await screenDom.findByRole("alert", {}, { timeout: 5000 });
+twd.should(checkbox, "not.be.checked");
+```
+
 ## 4. Run them headlessly
 
 ```sh
@@ -128,7 +158,7 @@ Some useful options:
 
 ```sh
 # Only the tests whose name matches
-npx twd-cli run --test "create a todo"
+npx twd-cli run --test "in the URL"
 
 # Look for flaky tests: slow down the CPU and repeat
 npx twd-cli run --cpu-throttle 6 --repeat 5
@@ -196,10 +226,12 @@ More: [coverage](https://twd.dev/coverage).
 ## 7. Video of a test
 
 ```sh
-npx twd-cli run --record --test "create a todo"
+npx twd-cli run --record --test "in the URL"
 ```
 
-This needs [ffmpeg](https://ffmpeg.org/) 8 or later. You get one clip per test in `.twd/report/recordings/`, without the sidebar.
+This needs [ffmpeg](https://ffmpeg.org/) 8 or later. You get one clip per test in `.twd/report/recordings/`, without the sidebar:
+
+![Recording of a TWD test on the TanStack table: the todos are sorted by title, the second page opens, the Done filter is applied and the URL follows each step](docs/todo-table.gif)
 
 In a pull request, add the `record` label. The recording workflow then records the tests the branch added and comments a link to the videos. See it in [#2](https://github.com/BRIKEV/twd-tanstack-example/pull/2), which adds a sortable todo table.
 
@@ -218,8 +250,8 @@ More: [recording](https://twd.dev/recording).
 
 | Library | Files | What it does here |
 |---|---|---|
-| Router | `src/routes/` | File routes, a loader for the todos, and pages for loading, errors and unknown URLs |
-| Query | `src/api/queries.ts`, `src/query-client.ts` | The same `queryOptions` for the loader and the page, and mutations that refresh the list |
+| Router | `src/routes/`, `src/todo-table/search.ts` | File routes, a loader for the todos, typed search params, and pages for loading, errors and unknown URLs |
+| Query | `src/api/queries.ts`, `src/todo-table/use-toggle-todo.ts` | The same `queryOptions` for the loader and the pages, mutations that refresh the list, and an optimistic update |
 | Form | `src/routes/todos.tsx` | Validation for each field, and the state of the submit button |
 
 ## Project structure
@@ -228,7 +260,9 @@ More: [recording](https://twd.dev/recording).
 contracts/               # OpenAPI spec the mocks are checked against
 src/
 ├── api/                 # API client and query options
-├── routes/              # File routes: root layout, Home and Todos
+├── components/          # Loading and error pages of the todo routes
+├── routes/              # File routes: root layout, Home, Todos and Table
+├── todo-table/          # Search params, rows and optimistic update of the table
 ├── query-client.ts      # The QueryClient, shared by the app and the tests
 ├── router.tsx           # Creates the router, with the QueryClient in its context
 ├── styles.css           # Tailwind theme and shared styles
