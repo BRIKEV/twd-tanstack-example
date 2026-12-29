@@ -1,155 +1,252 @@
-# twd-tanstack-example
+# TWD + TanStack: a mini tutorial
 
-A showcase of the [TanStack](https://tanstack.com) ecosystem — Router, Query, and Form — tested **in the browser, while you build**, with [TWD](https://github.com/BRIKEV/twd-js).
+A small todo app built with [TanStack Router](https://tanstack.com/router), [Query](https://tanstack.com/query) and [Form](https://tanstack.com/form) on React, and tested with [TWD (Test While Developing)](https://twd.dev/). Use it to see what TWD gives you, one step at a time.
 
-![TWD sidebar running tests against the Todos page](docs/twd-sidebar.png)
+![TWD sidebar running in-browser tests in a TanStack Router app: a test fills in the TanStack Form fields, the new todo appears in the list, and then all the tests run](docs/twd-sidebar.gif)
 
-The sidebar on the left is TWD running real assertions against the app on the right. No extra renderer, no jsdom, no separate "test build" — just the dev server and a small panel.
+Those are real tests, clicking through the real app in the browser. No backend is running: TWD mocks every request.
 
----
+| Step | What you get |
+|---|---|
+| [1. Watch tests in the browser](#1-watch-tests-in-the-browser) | A sidebar next to your app that runs tests while you code |
+| [2. Read a test](#2-read-a-test) | Mock the API, use the page, check the result |
+| [3. Testing a TanStack app](#3-testing-a-tanstack-app) | The Query cache between tests, loaders and coverage |
+| [4. Run them headlessly](#4-run-them-headlessly) | The same tests in the terminal, ready for CI |
+| [5. Contract testing](#5-contract-testing) | Mocks that cannot drift from your OpenAPI spec |
+| [6. Code coverage](#6-code-coverage) | Which lines your tests never reach |
+| [7. Video of a test](#7-video-of-a-test) | A clip for whoever reviews your pull request |
+| [8. All of it in CI](#8-all-of-it-in-ci) | Two short GitHub Actions workflows |
 
-## What this project demonstrates
+## Start
 
-| TanStack | Where it lives | What it does |
-|---|---|---|
-| **Router** | `src/routes/*` | File-based routing, code-split routes, root context, navigation with `<Link>`, 404 `notFoundComponent` |
-| **Router loaders** | `src/routes/todos.tsx` | `loader` calls `queryClient.ensureQueryData(...)` so the page already has data when it mounts |
-| **Query** | `src/api/queries.ts`, `src/query-client.ts` | `queryOptions` shared between loader and component, `useSuspenseQuery` in the view, `useMutation` + `invalidateQueries` for create/delete |
-| **Form** | `src/routes/todos.tsx` | `useForm`, per-field validation, `<form.Subscribe>` for submit state |
-
-The rest of the stack:
-
-- **Vite** dev server on `:3000`, `/api` proxied to a json-server on `:3001`.
-- **Tailwind v4** for styling.
-- **TWD** (`twd-js`) for browser-side tests, **twd-cli** for headless CI runs.
-- **vite-plugin-istanbul** + **nyc** for coverage.
-- **openapi-mock-validator** (via twd-cli) validating mocks against `contracts/todos-3.0.json` on every CI run.
-
----
-
-## Getting started
-
-```bash
+```sh
 npm install
-npm run serve:dev   # json-server on :3001 + Vite dev on :3000
+npm run dev
 ```
 
-Open <http://localhost:3000>. The TWD sidebar opens with the app — hit **Run All** to run the tests in `src/twd-tests/`.
+Open <http://localhost:3000>. The TWD sidebar is on the left.
 
----
+You don't need an API to run the tests. To use the app by hand, run `npm run serve:dev` instead: it also starts a JSON Server on port 3001.
 
-## Writing a TWD test — the whole thing
+## 1. Watch tests in the browser
 
-TWD tests are plain `.ts` files next to your code. They run **inside the same browser tab as your app**, so they can import anything the app uses.
+In the sidebar:
+
+- Press **Run All**, or the play button next to one test.
+- Set **Speed** to 300 or 600 ms to follow each step.
+- Click through the log of a test to see every query, event and assertion.
+
+Now edit [`src/twd-tests/todoList.twd.test.ts`](src/twd-tests/todoList.twd.test.ts) and save. The page reloads with your change, ready to run again.
+
+All it takes is one plugin in [`vite.config.ts`](vite.config.ts), and it only runs in the dev server:
 
 ```ts
-// src/twd-tests/helloWorld.twd.test.ts
-import { twd, userEvent, screenDom } from 'twd-js'
-import { describe, it, beforeEach } from 'twd-js/runner'
-import { queryClient } from '#/query-client'
-
-describe('Hello World Page', () => {
-  beforeEach(() => {
-    twd.clearRequestMockRules()
-    queryClient.clear()
-  })
-
-  it('counts up when you click', async () => {
-    await twd.visit('/')
-
-    const button = await screenDom.findByText('Count is 0')
-    await userEvent.click(button)
-    twd.should(button, 'have.text', 'Count is 1')
-  })
-})
+twd({
+  testFilePattern: '/**/*.twd.test.{ts,tsx}',
+  open: true,
+  position: 'left',
+  search: true, // filter box
+  pace: true, // speed selector
+}),
 ```
 
-That's it. No render setup, no `MemoryRouter`, no `QueryClientProvider` wrapper in the test. The real router, the real query client, the real DOM.
+## 2. Read a test
 
-Look at `src/twd-tests/todoList.twd.test.ts` for the data-fetching version: it mocks `/api/todos` with `twd.mockRequest`, waits for the request with `twd.waitForRequest`, and asserts on the resulting DOM.
-
----
-
-## Testing consideration: SPA navigation keeps module-level state alive
-
-This is something to keep in mind whenever you write TWD tests against an app that caches data in memory. It will come up in **any** project that uses TanStack Query, Zustand, Valtio, Apollo, or anything else that holds state at the module level — not just this one. If you're not aware of it, your tests will look like they have a network problem when they actually have a state problem.
-
-**The setup.** `twd.visit('/somewhere')` is a router navigation, not a page reload — same browser tab, same JS runtime, same module instances.
-
-**The trap.** TanStack Query caches results by key. A loader that calls `ensureQueryData(['todos'])` will fetch the first time, then on every subsequent `twd.visit('/todos')` it will return the cached array **without ever calling fetch**. The MSW mock you set up for that test never matches anything, and you get:
-
-```
-Rule "getTodoList" was not executed within 1000ms.
-  Executed rules: none
-```
-
-The test fails for what looks like a network reason but is really a *state* reason.
-
-**The fix.** Export the `QueryClient` as a module-level singleton and call `clear()` between tests:
+Most tests have three parts: mock, act and check. This is a shorter version of one in `todoList.twd.test.ts`:
 
 ```ts
-// src/query-client.ts
-import { QueryClient } from '@tanstack/react-query'
+it("should delete a todo", async () => {
+  // 1. Mock the API, always before the visit
+  await twd.mockRequest("getTodoList", {
+    method: "GET",
+    url: "/api/todos",
+    response: todoListMock,
+    status: 200,
+  });
+  await twd.mockRequest("deleteTodo", {
+    method: "DELETE",
+    url: "/api/todos/1",
+    response: null,
+    status: 204,
+  });
 
-export const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 1000 * 30 } },
-})
+  // 2. Use the page as a person would
+  await twd.visit("/todos");
+  const deleteButtons = await screenDom.findAllByRole("button", { name: "Delete" });
+  await userEvent.click(deleteButtons[0]);
+
+  // 3. Check what happened
+  await twd.waitForRequest("deleteTodo");
+});
 ```
 
+The queries come from [Testing Library](https://testing-library.com/docs/queries/about/), so they find elements by role, label or text.
+
+There is no render call, no memory router and no `QueryClientProvider` in the test. It uses the real router and the real query client, because it runs inside the app.
+
+More: [writing tests](https://twd.dev/writing-tests) and [API mocking](https://twd.dev/api-mocking).
+
+## 3. Testing a TanStack app
+
+**Clear the Query cache before each test.** `twd.visit` navigates inside the app, without a page reload, so the cache of one test is still there in the next. The client lives in its own module, [`src/query-client.ts`](src/query-client.ts), and the tests import the same one the app uses:
+
 ```ts
-// any *.twd.test.ts
-import { queryClient } from '#/query-client'
+import { queryClient } from "#/query-client";
 
 beforeEach(() => {
-  twd.clearRequestMockRules()
-  queryClient.clear()
-})
+  twd.clearRequestMockRules();
+  queryClient.clear();
+});
 ```
 
-ESM modules are singletons, so the cache the test clears **is** the cache the app reads from. No `window` globals, no test-only branches. The same pattern works for Zustand (`store.getState().reset()`), Valtio, etc. — anything you can `import`, you can reset.
-
-You can see the difference in two of this project's commits: the QueryClient extraction (`refactor: extract QueryClient to a singleton module`) and the test update that added `queryClient.clear()` to `beforeEach`.
-
----
-
-## Project layout
+Remove `queryClient.clear()` from `todoList.twd.test.ts` and run all the tests. The page shows the todos of the previous test, the loader sends no request, and two tests fail:
 
 ```
+× Todo List Page > should create a todo
+  mock rules  0/2 triggered — 2 never requested
+              ✗ getTodoList
+              ✗ createTodo
+```
+
+It looks like a network problem, but it is a state problem.
+
+**The router needs no reset.** When a test visits the route that is already open, `twd.visit` goes through an unknown route first. The page mounts again, with an empty form and the counter at 0.
+
+**Mock the next list before a mutation.** After a create or a delete, the page calls `invalidateQueries` and loads the list again. Mock `GET /api/todos` with the new list before the click, and find the result with `findBy*`, which waits for it.
+
+**Loader errors show up at once.** The loader calls `ensureQueryData`, which does not retry, so a mocked 500 goes straight to the `errorComponent` of the route. A test covers that page and its "Try again" button.
+
+## 4. Run them headlessly
+
+```sh
+npm run test:ci
+```
+
+[`twd-cli`](https://twd.dev/ci-execution) starts the dev server, runs the tests in headless Chrome and stops the server. It writes a report to `.twd/report/index.html`.
+
+Some useful options:
+
+```sh
+# Only the tests whose name matches
+npx twd-cli run --test "create a todo"
+
+# Look for flaky tests: slow down the CPU and repeat
+npx twd-cli run --cpu-throttle 6 --repeat 5
+```
+
+Lint the tests in seconds, without a browser:
+
+```sh
+npm run lint:twd
+```
+
+## 5. Contract testing
+
+A mock can be wrong and the test still passes. To avoid that, `twd-cli` checks every mock against [`contracts/todos-3.0.json`](contracts/todos-3.0.json), the OpenAPI spec of the API.
+
+Try it. In [`src/twd-tests/mocks/todoList.json`](src/twd-tests/mocks/todoList.json), add a field to the first todo that the API does not have:
+
+```diff
+  "id": "1",
++ "rocket": true,
+  "title": "Learn TWD",
+```
+
+Run `npm run test:ci` again. The tests still pass, but the run now fails:
+
+```
+MOCK ✗ GET /todos (200) — mock "getTodoList" — in "Todo List Page > should display the todo list"
+  → response[0].rocket: unexpected property "rocket"
+```
+
+The setup is in [`twd.config.json`](twd.config.json):
+
+```json
+"contracts": [
+  {
+    "source": "./contracts/todos-3.0.json",
+    "baseUrl": "/api",
+    "mode": "error",
+    "strict": true
+  }
+]
+```
+
+You will also see warnings (⚠) for responses the spec does not describe, such as a 500 or a 204 with no content. They don't fail the run.
+
+More: [contract testing](https://twd.dev/contract-testing).
+
+## 6. Code coverage
+
+`npm run test:ci` also collects coverage. Print it, or open it as a page:
+
+```sh
+npm run collect:coverage:text
+npm run collect:coverage:html   # then open coverage/index.html
+```
+
+If `npm run dev` is still running, stop it first. `twd-cli` would use that server, which has no coverage turned on.
+
+Look at the uncovered lines rather than the total. In `src/api/todos.ts` they show that no test covers a delete that fails: a good first one to write yourself.
+
+TanStack changes the code of the dev server in two ways that distort the report: the router plugin splits each route component into another module, and the devtools add their own code to the entry files. [`vite.config.ts`](vite.config.ts) turns both off when `CI=true`. Before that, the report said 25%, and the component of the Todos page was not in it.
+
+More: [coverage](https://twd.dev/coverage).
+
+## 7. Video of a test
+
+```sh
+npx twd-cli run --record --test "create a todo"
+```
+
+This needs [ffmpeg](https://ffmpeg.org/) 8 or later. You get one clip per test in `.twd/report/recordings/`, without the sidebar.
+
+In a pull request, add the `record` label. The recording workflow then records the tests the branch added and comments a link to the videos.
+
+The size and speed of the clips are under `record` in `twd.config.json`.
+
+More: [recording](https://twd.dev/recording).
+
+## 8. All of it in CI
+
+| Workflow | When it runs | What it does |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | Pushes and pull requests to `main` | Lints and runs the tests, comments the contract report on the pull request and prints the coverage |
+| [`twd-record.yml`](.github/workflows/twd-record.yml) | A pull request gets the `record` label | Records the tests the branch added and comments a link to the videos |
+
+## Where each TanStack library is
+
+| Library | Files | What it does here |
+|---|---|---|
+| Router | `src/routes/` | File routes, a loader for the todos, and pages for loading, errors and unknown URLs |
+| Query | `src/api/queries.ts`, `src/query-client.ts` | The same `queryOptions` for the loader and the page, and mutations that refresh the list |
+| Form | `src/routes/todos.tsx` | Validation for each field, and the state of the submit button |
+
+## Project structure
+
+```
+contracts/               # OpenAPI spec the mocks are checked against
 src/
-  api/
-    todos.ts          # fetch helpers, types derived from contracts/todos-3.0.json
-    queries.ts        # todosQueryOptions (shared by loader + component)
-  routes/
-    __root.tsx        # nav, Devtools panels, 404 component
-    index.tsx         # Home (counter)
-    todos.tsx         # loader + useSuspenseQuery + useMutation + useForm
-  twd-tests/          # *.twd.test.ts run in-browser via TWD
-    mocks/
-  query-client.ts     # singleton QueryClient (importable from tests)
-  router.tsx          # createAppRouter() — wires routeTree + queryClient context
-  main.tsx            # <QueryClientProvider><RouterProvider/></QueryClientProvider>
-contracts/
-  todos-3.0.json      # OpenAPI 3.0 spec, validated against mocks in CI
-data/
-  data.json           # json-server seed
-twd.config.json       # twd-cli headless config + contract validation
+├── api/                 # API client and query options
+├── routes/              # File routes: root layout, Home and Todos
+├── query-client.ts      # The QueryClient, shared by the app and the tests
+├── router.tsx           # Creates the router, with the QueryClient in its context
+├── styles.css           # Tailwind theme and shared styles
+└── twd-tests/           # TWD tests and their mocks
+twd.config.json          # twd-cli: dev server, contracts, coverage and recording
 ```
 
----
-
-## Scripts
+## Other commands
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Vite dev server on `:3000` (TWD sidebar opens automatically) |
-| `npm run serve` | json-server on `:3001` |
-| `npm run serve:dev` | Both in parallel |
-| `npm run dev:ci` | Same as `dev` but with `CI=true` (turns on istanbul instrumentation) |
-| `npm run test:ci` | Headless run via `twd-cli`. Starts `dev:ci` through `webServer` in `twd.config.json`; json-server on `:3001` still has to be up (`npm run serve`) |
-| `npm run collect:coverage:text` | Print coverage to stdout |
+| `npm run build` | Builds for production, without TWD or its service worker |
+| `npm run preview` | Serves the production build |
+| `npm run type-check` | Type-checks the project |
+| `npm run serve` | Starts only the JSON Server |
 
----
+## Learn more
 
-## CI
-
-`.github/workflows/ci.yml` starts json-server, then runs `twd-cli` headless via the official action. `twd-cli` starts `dev:ci` from the `webServer` key in `twd.config.json`, validates every mock response against the OpenAPI spec, posts a contract report as a PR comment, and prints coverage. See `twd.config.json` for the contract and `webServer` configuration.
+- [TWD documentation](https://twd.dev/)
+- [TanStack documentation](https://tanstack.com/)
+- The same idea in other frameworks: [React Router](https://github.com/BRIKEV/twd-react-router), [Vue](https://github.com/BRIKEV/twd-vue-example), [Solid](https://github.com/BRIKEV/twd-solid-example) and [VanJS](https://github.com/BRIKEV/twd-vanjs-example)
