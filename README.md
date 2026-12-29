@@ -233,7 +233,7 @@ This needs [ffmpeg](https://ffmpeg.org/) 8 or later. You get one clip per test i
 
 ![Recording of a TWD test on the TanStack table: the todos are sorted by title, the second page opens, the Done filter is applied and the URL follows each step](docs/todo-table.gif)
 
-In a pull request, add the `record` label. The recording workflow then records the tests the branch added and comments a link to the videos.
+In a pull request, add the `record` label. The recording workflow then records the tests the branch added and comments a link to the videos. See it in [#2](https://github.com/BRIKEV/twd-tanstack-example/pull/2), which adds a sortable todo table.
 
 The size and speed of the clips are under `record` in `twd.config.json`.
 
