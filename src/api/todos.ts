@@ -3,6 +3,7 @@ export type Todo = {
   title: string
   description: string
   date: string
+  done?: boolean
 }
 
 export type NewTodo = Omit<Todo, 'id'>
@@ -22,6 +23,19 @@ export async function createTodo(body: NewTodo): Promise<Todo> {
     body: JSON.stringify(body),
   })
   if (!res.ok) throw new Error(`Failed to create todo (${res.status})`)
+  return res.json()
+}
+
+export async function updateTodo(
+  id: string,
+  body: Partial<NewTodo>,
+): Promise<Todo> {
+  const res = await fetch(`${BASE_URL}/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) throw new Error(`Failed to update todo (${res.status})`)
   return res.json()
 }
 
