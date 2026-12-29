@@ -6,7 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+# Lets the action post the contract validation summary as a PR comment.
 permissions:
+  contents: read
   pull-requests: write
 
 jobs:
@@ -28,18 +30,12 @@ jobs:
       - name: Lint TWD tests
         run: npm run lint:twd
 
-      # json-server first: Vite proxies /api to it, so it must be up before the app.
-      - name: Start mock API
-        run: |
-          nohup npm run serve > json-server.log 2>&1 &
-          npx wait-on http://localhost:3001/todos
-
+      # Starts the app from webServer in twd.config.json, and stops it afterwards.
+      # No API runs here: the tests mock every request.
       - name: Run TWD tests
         uses: BRIKEV/twd-cli/.github/actions/run@main
         with:
           contract-report: 'true'
-        env:
-          CI: true
 
       - name: Display coverage
         run: npm run collect:coverage:text
