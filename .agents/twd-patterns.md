@@ -51,7 +51,10 @@ import { queryClient } from "#/query-client";
 ```typescript
 await twd.visit("/");
 await twd.visit("/todos");
+await twd.visit("/table?status=open&sort=title&page=2");
 ```
+
+The `/table` route keeps its sorting, filter, search and page in typed search params. Defaults are left out of the URL and invalid values fall back to them. The page shows its own URL (`findByLabelText("Current URL")`), so a test can check it.
 
 ## Standard beforeEach / afterEach
 
@@ -75,6 +78,10 @@ The cache is exposed as a module-level singleton at: `#/query-client` (`src/quer
 Component state needs no reset: `twd.visit()` to the current route goes through an unknown route first, so the page mounts again.
 
 After a create or a delete the page loads the list again. Mock `GET /api/todos` with the new list before the action, and use `findBy*` or `twd.waitFor` after it.
+
+## Optimistic Updates
+
+`/table` changes the cache before `PATCH /todos/{id}` answers. Give that mock a `delay` to check the state in between, and wait for the end with `twd.waitFor` or a `findBy*` with a longer `timeout`.
 
 ## Coverage
 
