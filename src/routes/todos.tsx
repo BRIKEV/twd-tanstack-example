@@ -1,5 +1,11 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
+import {
+  useMutation,
+  useQueryClient,
+  useQueryErrorResetBoundary,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import { useForm } from '@tanstack/react-form'
 import { Trash2 } from 'lucide-react'
 
@@ -10,20 +16,56 @@ import type { NewTodo, Todo } from '#/api/todos'
 export const Route = createFileRoute('/todos')({
   loader: ({ context }) => context.queryClient.ensureQueryData(todosQueryOptions),
   component: TodosPage,
+  pendingComponent: TodosPending,
+  errorComponent: TodosError,
 })
+
+function TodosPending() {
+  return (
+    <p role="status" className="mx-auto max-w-5xl px-6 py-16 text-muted">
+      Loading todos…
+    </p>
+  )
+}
+
+function TodosError() {
+  const router = useRouter()
+  const { reset } = useQueryErrorResetBoundary()
+
+  // Lets useSuspenseQuery fetch again once the route is retried.
+  useEffect(() => reset(), [reset])
+
+  return (
+    <section className="mx-auto max-w-5xl px-6 py-16">
+      <div role="alert" className="panel border-danger/40 p-6">
+        <h1 className="text-xl font-bold text-white">Could not load the todos</h1>
+        <p className="mt-2 text-muted">The API did not answer as expected.</p>
+        <button
+          type="button"
+          onClick={() => router.invalidate()}
+          className="btn-ghost mt-5"
+        >
+          Try again
+        </button>
+      </div>
+    </section>
+  )
+}
 
 function TodosPage() {
   return (
-    <section className="max-w-3xl mx-auto px-6 py-10 space-y-8">
+    <section className="mx-auto max-w-5xl px-6 py-12">
       <header>
-        <h1 className="text-3xl font-bold text-slate-900">Todos</h1>
-        <p className="mt-1 text-slate-600">
+        <h1 className="display display-gradient pb-1 text-5xl">Todos</h1>
+        <p className="mt-3 text-muted">
           Powered by TanStack Router loaders, Query, and Form.
         </p>
       </header>
 
-      <CreateTodoForm />
-      <TodoList />
+      <div className="mt-8 grid items-start gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <CreateTodoForm />
+        <TodoList />
+      </div>
     </section>
   )
 }
@@ -41,8 +83,12 @@ function CreateTodoForm() {
   const form = useForm({
     defaultValues: { title: '', description: '', date: '' } as NewTodo,
     onSubmit: async ({ value, formApi }) => {
-      await mutation.mutateAsync(value)
-      formApi.reset()
+      try {
+        await mutation.mutateAsync(value)
+        formApi.reset()
+      } catch {
+        // mutation.isError shows the message; the form keeps what was typed.
+      }
     },
   })
 
@@ -53,7 +99,7 @@ function CreateTodoForm() {
         e.stopPropagation()
         form.handleSubmit()
       }}
-      className="space-y-4 rounded-lg border border-slate-200 bg-white p-6 shadow-sm"
+      className="panel space-y-4 p-6"
     >
       <form.Field
         name="title"
@@ -64,7 +110,7 @@ function CreateTodoForm() {
       >
         {(field) => (
           <div className="flex flex-col gap-1">
-            <label htmlFor={field.name} className="text-sm font-medium text-slate-700">
+            <label htmlFor={field.name} className="text-sm font-medium text-white">
               Title
             </label>
             <input
@@ -73,7 +119,7 @@ function CreateTodoForm() {
               value={field.state.value}
               onBlur={field.handleBlur}
               onChange={(e) => field.handleChange(e.target.value)}
-              className="rounded-md border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="field"
             />
             <FieldError errors={field.state.meta.errors} />
           </div>
@@ -89,7 +135,7 @@ function CreateTodoForm() {
       >
         {(field) => (
           <div className="flex flex-col gap-1">
-            <label htmlFor={field.name} className="text-sm font-medium text-slate-700">
+            <label htmlFor={field.name} className="text-sm font-medium text-white">
               Description
             </label>
             <textarea
@@ -99,7 +145,7 @@ function CreateTodoForm() {
               value={field.state.value}
               onBlur={field.handleBlur}
               onChange={(e) => field.handleChange(e.target.value)}
-              className="rounded-md border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="field"
             />
             <FieldError errors={field.state.meta.errors} />
           </div>
@@ -115,7 +161,7 @@ function CreateTodoForm() {
       >
         {(field) => (
           <div className="flex flex-col gap-1">
-            <label htmlFor={field.name} className="text-sm font-medium text-slate-700">
+            <label htmlFor={field.name} className="text-sm font-medium text-white">
               Date
             </label>
             <input
@@ -126,7 +172,7 @@ function CreateTodoForm() {
               value={field.state.value}
               onBlur={field.handleBlur}
               onChange={(e) => field.handleChange(e.target.value)}
-              className="rounded-md border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="field"
             />
             <FieldError errors={field.state.meta.errors} />
           </div>
@@ -138,12 +184,18 @@ function CreateTodoForm() {
           <button
             type="submit"
             disabled={!canSubmit || mutation.isPending}
-            className="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-white font-medium shadow-sm hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn-primary w-full"
           >
             {isSubmitting || mutation.isPending ? 'Creating…' : 'Create Todo'}
           </button>
         )}
       </form.Subscribe>
+
+      {mutation.isError && (
+        <p role="alert" className="text-sm text-danger">
+          Could not create the todo. Try again.
+        </p>
+      )}
     </form>
   )
 }
@@ -151,7 +203,7 @@ function CreateTodoForm() {
 function FieldError({ errors }: { errors: Array<unknown> }) {
   if (!errors.length) return null
   return (
-    <p className="text-sm text-rose-600">
+    <p className="text-sm text-danger">
       {errors.map((e) => String(e)).join(', ')}
     </p>
   )
@@ -162,8 +214,8 @@ function TodoList() {
 
   if (todos.length === 0) {
     return (
-      <p className="text-slate-500 text-center py-10">
-        No todos yet. Create one above!
+      <p className="panel border-dashed px-6 py-12 text-center text-muted">
+        No todos yet. Create the first one!
       </p>
     )
   }
@@ -187,22 +239,29 @@ function TodoItem({ todo }: { todo: Todo }) {
   })
 
   return (
-    <li className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-      <div>
-        <h3 className="text-lg font-semibold text-slate-900">{todo.title}</h3>
-        <p className="mt-1 text-slate-600">{todo.description}</p>
-        <p className="mt-2 text-sm text-slate-500">Date: {todo.date}</p>
+    <li className="panel p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="font-semibold break-words text-white">{todo.title}</h2>
+          <p className="mt-1 text-sm break-words text-muted">{todo.description}</p>
+          <p className="mt-3 font-mono text-xs text-query">Date: {todo.date}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => mutation.mutate()}
+          disabled={mutation.isPending}
+          aria-label="Delete"
+          className="btn-ghost shrink-0"
+        >
+          <Trash2 size={16} aria-hidden="true" />
+          Delete
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={() => mutation.mutate()}
-        disabled={mutation.isPending}
-        aria-label="Delete"
-        className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 px-3 py-1.5 text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-      >
-        <Trash2 size={16} />
-        Delete
-      </button>
+      {mutation.isError && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          Could not delete "{todo.title}". Try again.
+        </p>
+      )}
     </li>
   )
 }
